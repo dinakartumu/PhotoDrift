@@ -47,6 +47,38 @@ struct WallpaperStoreTests {
         #expect(store.restore() == nil)
     }
 
+    private func publish(_ name: String, in store: WallpaperStore, at date: Date) throws -> WallpaperStore.Wallpaper {
+        let wallpaper = try store.publish(data: Data(name.utf8), isPNG: false, scaling: .fillScreen)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: store.url(for: wallpaper).path)
+        return wallpaper
+    }
+
+    @Test func retireKeepsOnlyTheNewestImagesAndTheCurrentOne() throws {
+        let store = makeStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        let base = Date(timeIntervalSince1970: 1_000_000)
+        let old = try (0..<5).map { try publish("old\($0)", in: store, at: base.addingTimeInterval(Double($0))) }
+        // Current is older than everything else on disk, yet must survive.
+        let current = try publish("current", in: store, at: base.addingTimeInterval(-100))
+        store.retire(keeping: 3, preserving: current)
+        let remaining = Set(try FileManager.default.contentsOfDirectory(atPath: store.directory.path))
+        #expect(remaining == ["current.json", current.filename, old[4].filename, old[3].filename])
+        #expect(store.restore() == current)
+    }
+
+    @Test func republishingAnOldImageProtectsItFromRetirement() throws {
+        let store = makeStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        let base = Date(timeIntervalSince1970: 1_000_000)
+        let first = try publish("first", in: store, at: base)
+        _ = try publish("second", in: store, at: base.addingTimeInterval(1))
+        let current = try publish("third", in: store, at: base.addingTimeInterval(2))
+        _ = try store.publish(data: Data("first".utf8), isPNG: false, scaling: .fillScreen)
+        store.retire(keeping: 2, preserving: current)
+        #expect(FileManager.default.fileExists(atPath: store.url(for: first).path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: store.directory.path).count == 3)
+    }
+
     @Test func publishedDirectoryIsOutsideDisposableAndPurgeableCaches() {
         #expect(WallpaperStore.defaultDirectory != ImageCacheManager.defaultCacheDirectory)
         #expect(WallpaperStore.defaultDirectory.path.contains("/Application Support/"))
@@ -159,6 +191,33 @@ struct WallpaperRecoveryTests {
         // Each repeat makes WallpaperAgent rebuild the desktop, which flashes the default image.
         #expect(h.urls.count == 1)
         #expect(h.delays.isEmpty)
+    }
+
+    private func imageCount(in store: WallpaperStore) throws -> Int {
+        try FileManager.default.contentsOfDirectory(atPath: store.directory.path)
+            .filter { $0.hasSuffix(".jpg") || $0.hasSuffix(".png") }.count
+    }
+
+    @Test func successfulAllDesktopsShuffleRetiresOldImages() throws {
+        let h = try Harness()
+        defer { h.cleanup() }
+        for i in 0..<(WallpaperStore.retainedCount + 5) {
+            try h.coordinator.publish(data: Data("shuffle\(i)".utf8), isPNG: false, scaling: .fillScreen, applyToAllDesktops: true)
+        }
+        #expect(try imageCount(in: h.store) == WallpaperStore.retainedCount)
+        #expect(FileManager.default.fileExists(atPath: try #require(h.urls.last).path))
+    }
+
+    @Test func currentDesktopOrPartialShufflesKeepOldImages() throws {
+        let h = try Harness()
+        defer { h.cleanup() }
+        let total = WallpaperStore.retainedCount + 5
+        for i in 0..<total {
+            try h.coordinator.publish(data: Data("desk\(i)".utf8), isPNG: false, scaling: .fillScreen, applyToAllDesktops: false)
+        }
+        h.warning = .allDesktopsPermissionDenied
+        try h.coordinator.publish(data: Data("denied".utf8), isPNG: false, scaling: .fillScreen, applyToAllDesktops: true)
+        #expect(try imageCount(in: h.store) == total + 2) // Plus the harness's initial image.
     }
 
     @Test func spaceChangeSkipsDisplaysAlreadyShowingTheWallpaper() async throws {
