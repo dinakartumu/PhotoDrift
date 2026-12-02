@@ -3,6 +3,16 @@
     <channel>
         <title>PhotoDrift</title>
         <item>
+            <title>1.6</title>
+            <pubDate>Wed, 02 Dec 2026 12:21:49 +0530</pubDate>
+            <link>https://dinakartumu.com/photodrift</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/dinakartumu/PhotoDrift/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/dinakartumu/PhotoDrift/releases/download/v1.6/PhotoDrift-1.6.dmg" length="2811916" type="application/octet-stream" sparkle:edSignature="TJ3AxKLfeEFGKtuSk+sLPA6PCSs/5dRD+8xEi6MWB7P38xbOMS1geC/vV7iWfHTUDdLKEIwJvF4QvFW1bPiRBw=="/>
+        </item>
+        <item>
             <title>1.5</title>
             <pubDate>Wed, 14 Oct 2026 18:31:11 +0530</pubDate>
             <link>https://dinakartumu.com/photodrift</link>
