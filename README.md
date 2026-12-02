@@ -70,8 +70,12 @@ Downloaded images live in Application Support rather than Caches: macOS reclaims
 
 Published wallpaper images now live in `Application Support/PhotoDriftWallpapers`, separately
 from the bounded `PhotoDriftDownloads` cache. Published images are deduplicated by content
-and retained across shuffles and restarts because inactive Spaces and disconnected displays
-can still reference them; this storage can grow as new images are shown. Fit-to-screen composites use high-quality JPEG to reduce snapshot size. Older
+and retained across restarts because inactive Spaces and disconnected displays can still
+reference them. After a shuffle reaches every desktop, all but the 10 most recently shown
+images are deleted; in current-desktop mode, or when the all-desktops update fails, nothing
+is deleted. Images larger than the biggest connected screen are downscaled (Fill and Stretch)
+before publishing, since macOS keeps decoded wallpapers in memory; Center and Tile keep the
+original pixels. Fit-to-screen composites use high-quality JPEG to reduce snapshot size. Older
 `PhotoDriftImages` directories are preserved for the same reason. The saved current image
 is reapplied immediately on display changes and, when "Apply to All Desktops" is enabled,
 on launch, wake, and Space changes, with cancellable retries over the next two seconds.

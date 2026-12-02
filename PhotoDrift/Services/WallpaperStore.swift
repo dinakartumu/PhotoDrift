@@ -2,9 +2,12 @@ import Foundation
 import CryptoKit
 
 /// Published images are documents owned by the desktop, not disposable downloads.
-/// There is no public API to enumerate image references in inactive Spaces. Keep these
-/// immutable, deduplicated snapshots until they can safely be retired by the user.
+/// There is no public API to enumerate image references in inactive Spaces, so only a
+/// successful all-desktops update retires older snapshots, keeping a few newest for
+/// Spaces on displays that were disconnected at the time.
 nonisolated struct WallpaperStore {
+    static let retainedCount = 10
+
     struct Wallpaper: Codable, Equatable, Sendable {
         let filename: String
         let scaling: WallpaperScaling
@@ -35,7 +38,10 @@ nonisolated struct WallpaperStore {
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let wallpaper = Wallpaper(filename: digest + (isPNG ? ".png" : ".jpg"), scaling: scaling)
         let destination = url(for: wallpaper)
-        if !FileManager.default.fileExists(atPath: destination.path) {
+        if FileManager.default.fileExists(atPath: destination.path) {
+            // Retirement keeps the newest files; a re-shown image is new again.
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
+        } else {
             try data.write(to: destination, options: .atomic)
         }
         // Save the intended wallpaper before applying: a crash or a partially successful
@@ -51,6 +57,22 @@ nonisolated struct WallpaperStore {
               FileManager.default.fileExists(atPath: url(for: wallpaper).path)
         else { return nil }
         return wallpaper
+    }
+
+    /// Deletes all but the `keeping` most recently published images. `current` always survives.
+    func retire(keeping: Int = Self.retainedCount, preserving current: Wallpaper) {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
+        ) else { return }
+        let currentURL = url(for: current).standardizedFileURL
+        let images = files
+            .filter { ["jpg", "png"].contains($0.pathExtension.lowercased()) && $0.standardizedFileURL != currentURL }
+            .map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+            .sorted { $0.1 > $1.1 }
+        for (file, _) in images.dropFirst(max(keeping - 1, 0)) {
+            try? fm.removeItem(at: file)
+        }
     }
 
     private var manifestURL: URL { directory.appendingPathComponent("current.json") }

@@ -61,6 +61,8 @@ final class WallpaperCoordinator {
             // request, showing the default image while it does; a Space transition that
             // races this call triggers its own recovery through activeSpaceChanged().
             let warning = try apply(store.url(for: current), current.scaling, applyToAllDesktops, nil)
+            // Without a confirmed all-desktops update, other Spaces may still show older images.
+            if applyToAllDesktops, warning == nil { store.retire(preserving: current) }
             completePendingApplication()
             onRefreshError?(nil)
             return warning

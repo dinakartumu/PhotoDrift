@@ -328,8 +328,12 @@ final class ShuffleEngine {
                 applyToAllDesktops: applyToAllDesktops, onApplied: onApplied
             )
         }
+        // Center and Tile draw pixels 1:1, so resizing would change what they show.
+        let data = scaling == .center || scaling == .tile
+            ? imageData
+            : WallpaperDownscaler.downscaled(imageData: imageData, toCover: ScreenUtility.allTargetSizes) ?? imageData
         return try wallpaperCoordinator.publish(
-            data: imageData, isPNG: false, scaling: scaling,
+            data: data, isPNG: false, scaling: scaling,
             applyToAllDesktops: applyToAllDesktops, onApplied: onApplied
         )
     }
