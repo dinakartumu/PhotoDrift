@@ -1,3 +1,4 @@
+import os
 import AppKit
 
 /// Owns the last published wallpaper and recovery after WindowServer transitions.
@@ -56,6 +57,8 @@ final class WallpaperCoordinator {
         pendingApplication = onApplied
         cancelRefresh()
         guard let current else { return nil }
+        let started = ContinuousClock.now
+        Log.wallpaper.info("Applying new wallpaper (\(String(describing: current.scaling), privacy: .public), all Spaces: \(applyToAllDesktops, privacy: .public))")
         do {
             // Apply a successful shuffle once. WallpaperAgent rebuilds the desktop for every
             // request, showing the default image while it does; a Space transition that
@@ -63,10 +66,16 @@ final class WallpaperCoordinator {
             let warning = try apply(store.url(for: current), current.scaling, applyToAllDesktops, nil)
             // Without a confirmed all-desktops update, other Spaces may still show older images.
             if applyToAllDesktops, warning == nil { store.retire(preserving: current) }
+            if let warning {
+                Log.wallpaper.error("Applied with a warning after \(started.duration(to: .now), privacy: .public): \(warning.errorDescription ?? "unknown", privacy: .public)")
+            } else {
+                Log.wallpaper.notice("Applied new wallpaper in \(started.duration(to: .now), privacy: .public)")
+            }
             completePendingApplication()
             onRefreshError?(nil)
             return warning
         } catch {
+            Log.wallpaper.error("Applying new wallpaper failed after \(started.duration(to: .now), privacy: .public): \(error.localizedDescription, privacy: .public)")
             // A delayed call cannot be bound to a Space with public APIs. In current-desktop
             // mode, apply once so a fast Space switch can never receive a stale retry.
             if applyToAllDesktops {
@@ -79,11 +88,13 @@ final class WallpaperCoordinator {
     }
 
     func activeSpaceChanged() {
+        Log.recovery.debug("Active Space changed")
         refresh(requiresAllDesktops: true)
     }
 
     func screensChanged() {
         let connected = displayIDs()
+        Log.recovery.info("Screens changed: \(connected.count, privacy: .public) connected")
         let added = connected.subtracting(knownDisplayIDs)
         knownDisplayIDs = connected
         if appliesToAllDesktops() {
@@ -98,6 +109,7 @@ final class WallpaperCoordinator {
     }
 
     func restoreAfterLaunchOrWake() {
+        Log.recovery.info("Restoring wallpaper after launch or wake")
         guard shouldRecover() else { cancelRefresh(); return }
         // Upgrade from versions that kept the current URL only in memory. Import a
         // readable PhotoDrift desktop image before album synchronization can delay us.
@@ -156,7 +168,12 @@ final class WallpaperCoordinator {
         do {
             // Uses the existing local file; transition recovery never downloads, renders,
             // or invokes the synchronous all-desktops AppleScript.
-            if !targets.isEmpty { _ = try apply(url, current.scaling, false, targets) }
+            if targets.isEmpty {
+                Log.recovery.debug("Every screen already shows the current wallpaper")
+            } else {
+                Log.recovery.info("Re-applying the current wallpaper to \(targets.count, privacy: .public) screen(s)")
+                _ = try apply(url, current.scaling, false, targets)
+            }
             if displayIDs == nil { completePendingApplication() }
             onRefreshError?(nil)
         } catch {

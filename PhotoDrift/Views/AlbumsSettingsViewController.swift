@@ -1,3 +1,4 @@
+import os
 import AppKit
 import Photos
 import SwiftData
@@ -308,6 +309,7 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
         for index in allRows.indices where idSet.contains(allRows[index].id) {
             allRows[index].isSelected = isSelected
         }
+        Log.settings.notice("\(isSelected ? "Added" : "Removed", privacy: .public) \(changed.count, privacy: .public) album(s)")
         if isSelected { countingIDs.formUnion(changed) }
         tableView.deselectAll(nil)
         refreshList()

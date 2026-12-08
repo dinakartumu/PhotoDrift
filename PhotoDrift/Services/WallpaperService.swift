@@ -1,3 +1,4 @@
+import os
 import AppKit
 
 enum WallpaperService {
@@ -138,7 +139,14 @@ enum WallpaperService {
             }
             var opts = options
             opts[.fillColor] = NSColor.black
-            try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: opts)
+            let started = ContinuousClock.now
+            do {
+                try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: opts)
+                Log.wallpaper.debug("setDesktopImageURL on \(screen.localizedName, privacy: .public) took \(started.duration(to: .now), privacy: .public)")
+            } catch {
+                Log.wallpaper.error("setDesktopImageURL on \(screen.localizedName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                throw error
+            }
         }
 
         guard applyToAllDesktops else { return nil }
@@ -184,6 +192,8 @@ enum WallpaperService {
     }
 
     private static func applyWallpaperToAllDesktops(url: URL) throws {
+        let started = ContinuousClock.now
+        defer { Log.wallpaper.info("All-Spaces update via System Events took \(started.duration(to: .now), privacy: .public)") }
         let script = allDesktopsAppleScript(for: url, ensureLaunched: true)
         let deadline = Date().addingTimeInterval(8)
         var lastRetryError: AutomationError?

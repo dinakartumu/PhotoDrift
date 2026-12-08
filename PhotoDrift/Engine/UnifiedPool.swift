@@ -1,3 +1,4 @@
+import os
 import Foundation
 import SwiftData
 
@@ -32,6 +33,7 @@ actor UnifiedPool {
             do {
                 fetchedIDs = try await LightroomConnector.shared.fetchAssetIDs(albumID: albumID)
             } catch {
+                Log.sync.error("Loading Lightroom album \(albumID, privacy: .private) failed: \(error.localizedDescription, privacy: .public)")
                 return "Lightroom sync failed for '\(album.name)': \(error.localizedDescription)"
             }
         }
@@ -54,6 +56,7 @@ actor UnifiedPool {
         }
 
         album.assetCount = fetchedIDs.count
+        Log.sync.info("Loaded \(album.sourceType.rawValue, privacy: .public) album \(albumID, privacy: .private): \(fetchedIDs.count, privacy: .public) photos")
         do {
             try context.save()
         } catch {
@@ -171,6 +174,7 @@ actor UnifiedPool {
             }
         }
 
+        Log.shuffle.debug("Pool has \(pool.count, privacy: .public) photos from \(albums.count, privacy: .public) selected albums")
         return pool
     }
 

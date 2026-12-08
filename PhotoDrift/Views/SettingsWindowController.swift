@@ -1,3 +1,4 @@
+import os
 import AppKit
 import AuthenticationServices
 import Photos
@@ -237,6 +238,7 @@ final class GeneralSettingsViewController: NSViewController, SettingsPane {
 
     @objc private func intervalChanged(_ sender: NSPopUpButton) {
         guard let minutes = sender.selectedItem?.tag, minutes > 0 else { return }
+        Log.settings.notice("Shuffle interval set to \(minutes, privacy: .public) minutes")
         settings.shuffleIntervalMinutes = minutes
         save()
     }
@@ -263,11 +265,13 @@ final class GeneralSettingsViewController: NSViewController, SettingsPane {
         guard let rawValue = sender.selectedItem?.representedObject as? String,
               let scaling = WallpaperScaling(rawValue: rawValue) else { return }
         settings.wallpaperScaling = scaling
+        Log.settings.notice("Scaling set to \(scaling.rawValue, privacy: .public)")
         save()
     }
 
     @objc private func applyAllDesktopsToggled(_ sender: NSButton) {
         settings.applyToAllDesktops = sender.state == .on
+        Log.settings.notice("Show on all Spaces \(sender.state == .on ? "on" : "off", privacy: .public)")
         save()
     }
 
@@ -353,6 +357,7 @@ final class SourceSettingsViewController: NSViewController, SettingsPane {
 
     @objc private func photosToggled(_ sender: NSButton) {
         settings.photosEnabled = sender.state == .on
+        Log.settings.notice("Apple Photos \(self.settings.photosEnabled ? "turned on" : "turned off", privacy: .public)")
         save()
         if settings.photosEnabled {
             let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
@@ -365,6 +370,7 @@ final class SourceSettingsViewController: NSViewController, SettingsPane {
 
     @objc private func lightroomToggled(_ sender: NSButton) {
         settings.lightroomEnabled = sender.state == .on
+        Log.settings.notice("Lightroom \(self.settings.lightroomEnabled ? "turned on" : "turned off", privacy: .public)")
         save()
         if settings.lightroomEnabled {
             Task {
@@ -405,12 +411,14 @@ final class SourceSettingsViewController: NSViewController, SettingsPane {
         Task {
             do {
                 _ = try await AdobeAuthManager.shared.signIn(from: window)
+                Log.auth.notice("Signed in to Adobe")
                 self.lightroomStatus.endBusy()
                 self.applyLightroomUI(signedIn: true)
                 NotificationCenter.default.post(name: .lightroomAuthStateChanged, object: nil)
                 self.syncLightroomAlbums()
             } catch {
                 self.lightroomStatus.endBusy()
+                Log.auth.error("Adobe sign-in did not complete: \(error.localizedDescription, privacy: .public)")
                 // Closing the sign-in sheet is a choice, not a failure.
                 if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return }
                 showSettingsError(
@@ -507,6 +515,7 @@ final class SourceSettingsViewController: NSViewController, SettingsPane {
             do {
                 infos = try await LightroomConnector.shared.fetchAlbums()
             } catch {
+                Log.sync.error("Refreshing Lightroom albums failed: \(error.localizedDescription, privacy: .public)")
                 // The albums already stored stay as they were.
                 self.lightroomStatus.endBusy()
                 showSettingsError(

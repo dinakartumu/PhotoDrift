@@ -1,3 +1,4 @@
+import os
 // ASWebAuthenticationSession predates strict concurrency annotation; @preconcurrency keeps
 // its un-annotated types from producing Sendable warnings at every use site.
 @preconcurrency import AuthenticationServices
@@ -181,8 +182,10 @@ actor AdobeAuthManager {
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            Log.auth.error("Token refresh failed with HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1, privacy: .public)")
             throw AdobeAuthError.tokenRefreshFailed
         }
+        Log.auth.info("Refreshed the Adobe access token")
 
         let tokenResponse = try JSONDecoder().decode(TokenResponse.self, from: data)
         self.accessToken = tokenResponse.accessToken
@@ -216,6 +219,7 @@ actor AdobeAuthManager {
     }
 
     func signOut() {
+        Log.auth.notice("Signed out of Adobe")
         accessToken = nil
         refreshToken = nil
         tokenExpiry = nil

@@ -1,3 +1,4 @@
+import os
 import Foundation
 import Combine
 import SwiftData
@@ -18,7 +19,13 @@ final class ShuffleEngine {
     private var wallpaperRefreshError: String?
     private(set) var statusMessage: String? {
         get { wallpaperRefreshError ?? taskStatusMessage }
-        set { taskStatusMessage = newValue; wallpaperRefreshError = nil }
+        set {
+            if let newValue, newValue != taskStatusMessage {
+                Log.shuffle.notice("Status: \(newValue, privacy: .public)")
+            }
+            taskStatusMessage = newValue
+            wallpaperRefreshError = nil
+        }
     }
     private var recoveryPaused = false
     private var isShuffling = false
@@ -47,6 +54,7 @@ final class ShuffleEngine {
         }
         wallpaperCoordinator.onRefreshError = { [weak self] message in
             guard let self else { return }
+            if let message { Log.recovery.error("\(message, privacy: .public)") }
             self.wallpaperRefreshError = message
             self.postStateChange()
         }
@@ -76,6 +84,7 @@ final class ShuffleEngine {
 
     func start() {
         guard !isRunning else { return }
+        Log.shuffle.notice("Started; shuffling every \(self.intervalMinutes, privacy: .public) minutes")
         isRunning = true
         recoveryPaused = false
         wallpaperCoordinator.restoreAfterLaunchOrWake()
@@ -98,6 +107,7 @@ final class ShuffleEngine {
     }
 
     func stop() {
+        Log.shuffle.notice("Paused")
         isRunning = false
         recoveryPaused = true
         wallpaperCoordinator.cancelRefresh(discardPendingApplication: true)
@@ -109,6 +119,7 @@ final class ShuffleEngine {
     }
 
     func shuffleNow() async {
+        Log.shuffle.notice("Shuffle requested")
         await performShuffle()
         if isRunning {
             scheduleNext()
@@ -161,6 +172,7 @@ final class ShuffleEngine {
             .sink { [weak self] _ in
                 guard let self else { return }
                 Task { @MainActor in
+                    Log.shuffle.info("Scheduled shuffle")
                     await self.performShuffle()
                     self.scheduleNext()
                 }
@@ -169,9 +181,16 @@ final class ShuffleEngine {
 
     @MainActor
     private func performShuffle() async {
-        guard !isShuffling else { return }
+        guard !isShuffling else {
+            Log.shuffle.notice("Shuffle ignored: the previous one is still running")
+            return
+        }
         isShuffling = true
-        defer { isShuffling = false }
+        let started = ContinuousClock.now
+        defer {
+            isShuffling = false
+            Log.shuffle.info("Shuffle finished in \(started.duration(to: .now), privacy: .public)")
+        }
         let context = ModelContext(modelContainer)
         let settings = AppSettings.current(in: context)
         let scaling = settings.wallpaperScaling
@@ -227,7 +246,11 @@ final class ShuffleEngine {
             return
         }
 
-        guard let pick = selection.select(from: pool) else { return }
+        guard let pick = selection.select(from: pool) else {
+            Log.shuffle.error("No photo could be picked from a pool of \(pool.count, privacy: .public)")
+            return
+        }
+        Log.shuffle.info("Picked a \(pick.sourceType.rawValue, privacy: .public) photo \(pick.id, privacy: .private) from \(pool.count, privacy: .public)")
 
         statusMessage = "Fetching photo…"
         postStateChange()
@@ -236,6 +259,7 @@ final class ShuffleEngine {
             // Check cache first
             let key = ImageCacheManager.cacheKey(for: pick.id)
             if let cachedData = await imageCache.data(forKey: key) {
+                Log.shuffle.debug("Using the prefetched copy")
                 let warning: WallpaperService.Warning?
                 do {
                     warning = try setWallpaper(
@@ -260,7 +284,11 @@ final class ShuffleEngine {
                 return
             }
 
+            let downloadStarted = ContinuousClock.now
             let imageData: Data
+            defer {
+                Log.shuffle.info("Fetched the photo in \(downloadStarted.duration(to: .now), privacy: .public)")
+            }
             switch pick.sourceType {
             case .applePhotos:
                 imageData = try await PhotoKitConnector.shared.requestImage(assetID: pick.id)
@@ -279,10 +307,12 @@ final class ShuffleEngine {
             postStateChange()
             prefetchInBackground(pool: pool)
         } catch let error as AdobeAuthError where error == .noRefreshToken {
+            Log.auth.error("Lightroom session expired during shuffle")
             statusMessage = "Lightroom: please sign in again"
             NotificationCenter.default.post(name: .lightroomAuthStateChanged, object: nil)
             postStateChange()
-        } catch is URLError {
+        } catch let error as URLError {
+            Log.shuffle.error("Network error fetching the photo: \(error.localizedDescription, privacy: .public)")
             // Network offline — try Photos-only fallback
             let photosOnly = pool.filter { $0.sourceType == .applePhotos }
             if let fallback = photosOnly.randomElement() {

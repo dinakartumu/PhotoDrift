@@ -1,3 +1,4 @@
+import os
 import AppKit
 import SwiftData
 import Photos
@@ -117,6 +118,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Hosted unit tests must not open the user's library or change their wallpaper.
         guard NSClassFromString("XCTestCase") == nil else { return }
+        let info = Bundle.main.infoDictionary
+        Log.app.notice("PhotoDrift \(info?["CFBundleShortVersionString"] as? String ?? "?", privacy: .public) (\(info?["CFBundleVersion"] as? String ?? "?", privacy: .public)) launched from \(Bundle.main.bundlePath, privacy: .public)")
+        quitOtherRunningCopies()
         WallpaperTargetPreferences.registerDefaults()
         NSApp.mainMenu = Self.makeMainMenu()
 
@@ -155,7 +159,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
     }
 
+    /// Two copies (say the installed app and a build from Xcode) each keep re-applying their
+    /// own wallpaper after every Space switch, wake and launch, so they undo each other and
+    /// flood WallpaperAgent until Shuffle seems to do nothing. The copy just launched takes
+    /// over: it asks the others to quit and waits briefly for them to go.
+    private func quitOtherRunningCopies() {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+        guard !others.isEmpty else { return }
+        for other in others {
+            Log.app.notice("Another copy is running (pid \(other.processIdentifier, privacy: .public), \(other.bundleURL?.path ?? "?", privacy: .public)); asking it to quit")
+            other.terminate()
+        }
+        let deadline = Date().addingTimeInterval(3)
+        while others.contains(where: { !$0.isTerminated }), Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        for other in others where !other.isTerminated {
+            Log.app.error("Copy pid \(other.processIdentifier, privacy: .public) did not quit; forcing it")
+            other.forceTerminate()
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        Log.app.notice("PhotoDrift quitting")
         wallpaperEnvironmentObserver?.stop()
         shuffleEngine?.wallpaperCoordinator.cancelRefresh()
     }
@@ -338,6 +366,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Menu Actions
 
     @objc private func shuffleNow() {
+        Log.shuffle.notice("Shuffle Now chosen from the menu")
         Task { await shuffleEngine.shuffleNow() }
     }
 
