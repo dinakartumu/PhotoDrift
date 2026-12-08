@@ -96,7 +96,8 @@ actor UnifiedPool {
         for asset in assets {
             context.delete(asset)
         }
-        album.assetCount = 0
+        // The album's size is a fact about the album, not about what is cached; keeping it
+        // lets Settings show the count if the album is added back.
         try? context.save()
 
         for assetID in assetIDs {

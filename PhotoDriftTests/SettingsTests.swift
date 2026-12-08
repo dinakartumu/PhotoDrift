@@ -53,6 +53,12 @@ struct AlbumListTests {
         #expect(AlbumList.candidates(rows, source: .lightroomCloud, query: "").map(\.id) == ["4"])
     }
 
+    @Test func countShowsCountingUntilTheAlbumHasLoaded() {
+        #expect(AlbumList.countText(0, isCounting: true) == "Counting…")
+        #expect(AlbumList.countText(0, isCounting: false) == "")
+        #expect(AlbumList.countText(24, isCounting: true) == "24 items")
+    }
+
     @Test func countsUseTheRightPlural() {
         #expect(AlbumList.chosenCount(1) == "1 album chosen")
         #expect(AlbumList.chosenCount(3) == "3 albums chosen")

@@ -65,6 +65,13 @@ nonisolated enum AlbumList {
         count == 1 ? String(localized: "1 item") : String(localized: "\(count) items")
     }
 
+    /// The count shown beside an album: its size once known, "Counting…" while its photo
+    /// list loads, and nothing when the source hasn't said (Lightroom, before loading).
+    static func countText(_ count: Int, isCounting: Bool) -> String {
+        if count > 0 { return itemCount(count) }
+        return isCounting ? String(localized: "Counting…") : ""
+    }
+
     static func albumCount(_ count: Int) -> String {
         count == 1 ? String(localized: "1 album") : String(localized: "\(count) albums")
     }
@@ -144,6 +151,8 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
     private var allRows: [AlbumRow] = []
     private var chosenRows: [AlbumRow] = []
     private var availability = SourceAvailability()
+    /// Albums just added whose photo list is still loading; their count isn't known yet.
+    private var countingIDs: Set<String> = []
     private weak var picker: AlbumPickerViewController?
 
     private static let addSegment = 0
@@ -299,16 +308,25 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
         for index in allRows.indices where idSet.contains(allRows[index].id) {
             allRows[index].isSelected = isSelected
         }
+        if isSelected { countingIDs.formUnion(changed) }
         tableView.deselectAll(nil)
         refreshList()
 
         Task {
             for albumID in changed {
-                guard await self.shuffleEngine.setAlbumSelection(forAlbumID: albumID, isSelected: isSelected) else { continue }
+                let stored = await self.shuffleEngine.setAlbumSelection(forAlbumID: albumID, isSelected: isSelected)
+                if stored {
+                    if isSelected {
+                        await self.shuffleEngine.syncAssets(forAlbumID: albumID)
+                    } else {
+                        await self.shuffleEngine.clearAssetsIfAlbumDeselected(forAlbumID: albumID)
+                    }
+                }
+                // Loading the album's photo list is what tells us its size (Lightroom
+                // reports no count up front), so show it as soon as each one finishes.
                 if isSelected {
-                    await self.shuffleEngine.syncAssets(forAlbumID: albumID)
-                } else {
-                    await self.shuffleEngine.clearAssetsIfAlbumDeselected(forAlbumID: albumID)
+                    self.countingIDs.remove(albumID)
+                    self.reloadAlbums()
                 }
             }
         }
@@ -348,7 +366,7 @@ extension AlbumsSettingsViewController: NSTableViewDataSource, NSTableViewDelega
         cell.titleLabel.stringValue = album.title
         cell.titleLabel.textColor = problem == nil ? .labelColor : .secondaryLabelColor
         cell.subtitleLabel.stringValue = problem.map { "\(album.source.displayName) · \($0)" } ?? album.source.displayName
-        cell.countLabel.stringValue = album.count > 0 ? AlbumList.itemCount(album.count) : ""
+        cell.countLabel.stringValue = AlbumList.countText(album.count, isCounting: countingIDs.contains(album.id))
         return cell
     }
 
@@ -623,7 +641,7 @@ extension AlbumPickerViewController: NSTableViewDataSource, NSTableViewDelegate 
         cell.checkbox.state = chosenIDs.contains(album.id) ? .on : .off
         cell.checkbox.target = self
         cell.checkbox.action = #selector(checkboxToggled(_:))
-        cell.countLabel.stringValue = album.count > 0 ? AlbumList.itemCount(album.count) : ""
+        cell.countLabel.stringValue = AlbumList.countText(album.count, isCounting: false)
         return cell
     }
 
