@@ -53,6 +53,14 @@ struct AlbumListTests {
         #expect(AlbumList.candidates(rows, source: .lightroomCloud, query: "").map(\.id) == ["4"])
     }
 
+    @Test func countsUseTheRightPlural() {
+        #expect(AlbumList.chosenCount(1) == "1 album chosen")
+        #expect(AlbumList.chosenCount(3) == "3 albums chosen")
+        #expect(AlbumList.albumCount(1) == "1 album")
+        #expect(AlbumList.itemCount(1) == "1 item")
+        #expect(AlbumList.itemCount(12) == "12 items")
+    }
+
     @Test func lightroomCountSuffixIsStripped() {
         #expect(AlbumList.displayTitle("Iceland (123)") == "Iceland")
         #expect(AlbumList.displayTitle("Route (A)") == "Route (A)")

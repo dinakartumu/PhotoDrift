@@ -61,6 +61,18 @@ nonisolated enum AlbumList {
         return .none
     }
 
+    static func itemCount(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 item") : String(localized: "\(count) items")
+    }
+
+    static func albumCount(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 album") : String(localized: "\(count) albums")
+    }
+
+    static func chosenCount(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 album chosen") : String(localized: "\(count) albums chosen")
+    }
+
     static func displayTitle(_ rawName: String) -> String {
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name.hasSuffix(")"),
@@ -156,7 +168,7 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
         tableView.addTableColumn(column)
         tableView.headerView = nil
         tableView.style = .fullWidth
-        tableView.rowHeight = 36
+        tableView.rowHeight = 44
         tableView.allowsMultipleSelection = true
         tableView.allowsTypeSelect = true
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
@@ -208,8 +220,7 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
             scrollView.leadingAnchor.constraint(equalTo: intro.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: intro.trailingAnchor),
 
-            // Butts up against the list's bottom edge, as in System Settings.
-            addRemoveControl.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: -1),
+            addRemoveControl.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: 8),
             addRemoveControl.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
             addRemoveControl.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -20),
 
@@ -316,7 +327,7 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
             detail: String(localized: "Add albums from Apple Photos or Adobe Lightroom to use them as wallpaper."),
             showsButton: true
         )
-        footerLabel.stringValue = chosenRows.isEmpty ? "" : String(localized: "\(chosenRows.count) albums")
+        footerLabel.stringValue = chosenRows.isEmpty ? "" : AlbumList.albumCount(chosenRows.count)
     }
 
     private func updateControls() {
@@ -337,8 +348,7 @@ extension AlbumsSettingsViewController: NSTableViewDataSource, NSTableViewDelega
         cell.titleLabel.stringValue = album.title
         cell.titleLabel.textColor = problem == nil ? .labelColor : .secondaryLabelColor
         cell.subtitleLabel.stringValue = problem.map { "\(album.source.displayName) · \($0)" } ?? album.source.displayName
-        cell.countLabel.stringValue = album.count > 0 ? album.count.formatted() : ""
-        cell.countLabel.setAccessibilityLabel(album.count > 0 ? String(localized: "\(album.count) items") : nil)
+        cell.countLabel.stringValue = album.count > 0 ? AlbumList.itemCount(album.count) : ""
         return cell
     }
 
@@ -560,7 +570,7 @@ final class AlbumPickerViewController: NSViewController {
 
         let count = chosenIDs.count
         addButton.isEnabled = count > 0
-        chosenLabel.stringValue = count == 0 ? "" : String(localized: "\(count) albums chosen")
+        chosenLabel.stringValue = count == 0 ? "" : AlbumList.chosenCount(count)
 
         let state = AlbumList.pickerEmptyState(
             source: source,
@@ -613,8 +623,7 @@ extension AlbumPickerViewController: NSTableViewDataSource, NSTableViewDelegate 
         cell.checkbox.state = chosenIDs.contains(album.id) ? .on : .off
         cell.checkbox.target = self
         cell.checkbox.action = #selector(checkboxToggled(_:))
-        cell.countLabel.stringValue = album.count > 0 ? album.count.formatted() : ""
-        cell.countLabel.setAccessibilityLabel(album.count > 0 ? String(localized: "\(album.count) items") : nil)
+        cell.countLabel.stringValue = album.count > 0 ? AlbumList.itemCount(album.count) : ""
         return cell
     }
 
@@ -695,7 +704,7 @@ private final class ChosenAlbumCellView: NSTableCellView {
         subtitleLabel.textColor = .secondaryLabelColor
         subtitleLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         countLabel.textColor = .secondaryLabelColor
-        countLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        countLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         countLabel.alignment = .right
         countLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         for label in [titleLabel, subtitleLabel] {
@@ -705,16 +714,16 @@ private final class ChosenAlbumCellView: NSTableCellView {
         let text = NSStackView(views: [titleLabel, subtitleLabel])
         text.orientation = .vertical
         text.alignment = .leading
-        text.spacing = 1
+        text.spacing = 2
         text.translatesAutoresizingMaskIntoConstraints = false
         countLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(text)
         addSubview(countLabel)
         textField = titleLabel
         NSLayoutConstraint.activate([
-            text.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            text.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
             text.centerYAnchor.constraint(equalTo: centerYAnchor),
-            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             countLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             text.trailingAnchor.constraint(lessThanOrEqualTo: countLabel.leadingAnchor, constant: -8),
         ])
@@ -740,7 +749,7 @@ private final class PickerAlbumCellView: NSTableCellView {
         checkbox.translatesAutoresizingMaskIntoConstraints = false
 
         countLabel.textColor = .secondaryLabelColor
-        countLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        countLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         countLabel.alignment = .right
         countLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         countLabel.translatesAutoresizingMaskIntoConstraints = false

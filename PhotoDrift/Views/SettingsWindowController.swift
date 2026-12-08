@@ -316,8 +316,8 @@ final class SourceSettingsViewController: NSViewController, SettingsPane {
             target: self,
             action: #selector(photosToggled(_:))
         )
-        photosGrantButton = makeSmallButton(String(localized: "Grant Access…"), #selector(grantPhotosAccess))
-        photosRefreshButton = makeSmallButton(String(localized: "Refresh Albums"), #selector(refreshPhotosAlbums))
+        photosGrantButton = makeButton(String(localized: "Grant Access…"), #selector(grantPhotosAccess))
+        photosRefreshButton = makeButton(String(localized: "Refresh Albums"), #selector(refreshPhotosAlbums))
         photosStatus = SourceStatusView(buttons: [photosGrantButton, photosRefreshButton])
 
         lightroomCheckbox = NSButton(
@@ -325,9 +325,9 @@ final class SourceSettingsViewController: NSViewController, SettingsPane {
             target: self,
             action: #selector(lightroomToggled(_:))
         )
-        lightroomSignInButton = makeSmallButton(String(localized: "Sign In…"), #selector(signInToLightroom))
-        lightroomSignOutButton = makeSmallButton(String(localized: "Sign Out…"), #selector(signOutOfLightroom))
-        lightroomRefreshButton = makeSmallButton(String(localized: "Refresh Albums"), #selector(refreshLightroomAlbums))
+        lightroomSignInButton = makeButton(String(localized: "Sign In…"), #selector(signInToLightroom))
+        lightroomSignOutButton = makeButton(String(localized: "Sign Out…"), #selector(signOutOfLightroom))
+        lightroomRefreshButton = makeButton(String(localized: "Refresh Albums"), #selector(refreshLightroomAlbums))
         lightroomStatus = SourceStatusView(
             buttons: [lightroomSignInButton, lightroomRefreshButton, lightroomSignOutButton]
         )
@@ -572,10 +572,9 @@ final class SourceSettingsViewController: NSViewController, SettingsPane {
         }
     }
 
-    private func makeSmallButton(_ title: String, _ action: Selector) -> NSButton {
+    private func makeButton(_ title: String, _ action: Selector) -> NSButton {
         let button = NSButton(title: title, target: self, action: action)
         button.bezelStyle = .push
-        button.controlSize = .small
         return button
     }
 
