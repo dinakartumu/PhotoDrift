@@ -32,38 +32,25 @@ struct MainMenuTests {
 
 struct AlbumListTests {
     private let rows = [
-        AlbumRow(id: "1", title: "Trip 10", count: 4, isSelected: false),
-        AlbumRow(id: "2", title: "Trip 2", count: 0, isSelected: true),
-        AlbumRow(id: "3", title: "Café", count: 9, isSelected: false),
+        AlbumRow(id: "1", title: "Trip 10", count: 4, source: .applePhotos, isSelected: false),
+        AlbumRow(id: "2", title: "Trip 2", count: 0, source: .applePhotos, isSelected: true),
+        AlbumRow(id: "3", title: "Café", count: 9, source: .applePhotos, isSelected: false),
+        AlbumRow(id: "4", title: "Trip LR", count: 0, source: .lightroomCloud, isSelected: false),
     ]
 
     @Test func searchIgnoresCaseAndAccents() {
         #expect(AlbumList.filter(rows, query: "cafe").map(\.id) == ["3"])
-        #expect(AlbumList.filter(rows, query: "TRIP").map(\.id) == ["1", "2"])
-    }
-
-    @Test func checkedAlbumsComeFirstThenByName() {
-        #expect(AlbumList.ordered(rows).map(\.id) == ["2", "3", "1"])
-    }
-
-    @Test func backgroundRefreshKeepsRowsInPlace() {
-        let shown = [rows[2], rows[0]] // Café, Trip 10
-        let fresh = rows + [AlbumRow(id: "4", title: "Aardvark", count: 0, isSelected: true)]
-        #expect(AlbumList.keepingOrder(of: shown, fresh).map(\.id) == ["3", "1", "4", "2"])
-    }
-
-    @Test func selectedOnlyLimitsTheListAndCombinesWithSearch() {
-        #expect(AlbumList.filter(rows, query: "", onlyIDs: ["1", "3"]).map(\.id) == ["1", "3"])
-        #expect(AlbumList.filter(rows, query: "trip", onlyIDs: ["1", "3"]).map(\.id) == ["1"])
-    }
-
-    @Test func selectedOnlyWithNothingCheckedSaysSo() {
-        #expect(AlbumList.emptyState(source: .applePhotos, isConnected: true, allCount: 3, visibleCount: 0, query: "", showingSelectedOnly: true)
-            == .noneSelected)
+        #expect(AlbumList.filter(rows, query: "TRIP").map(\.id) == ["1", "2", "4"])
     }
 
     @Test func blankSearchShowsEverything() {
         #expect(AlbumList.filter(rows, query: "  ") == rows)
+    }
+
+    @Test func pickerOffersOnlyThatSourcesAlbumsNotAlreadyInUse() {
+        #expect(AlbumList.candidates(rows, source: .applePhotos, query: "").map(\.id) == ["1", "3"])
+        #expect(AlbumList.candidates(rows, source: .applePhotos, query: "trip").map(\.id) == ["1"])
+        #expect(AlbumList.candidates(rows, source: .lightroomCloud, query: "").map(\.id) == ["4"])
     }
 
     @Test func lightroomCountSuffixIsStripped() {
@@ -72,15 +59,25 @@ struct AlbumListTests {
         #expect(AlbumList.displayTitle("(12)") == "(12)")
     }
 
-    @Test func emptyStateExplainsWhyTheListIsEmpty() {
-        #expect(AlbumList.emptyState(source: .lightroomCloud, isConnected: false, allCount: 0, visibleCount: 0, query: "")
-            == .notConnected(.lightroomCloud))
-        #expect(AlbumList.emptyState(source: .applePhotos, isConnected: true, allCount: 0, visibleCount: 0, query: "")
-            == .noAlbums(.applePhotos))
-        #expect(AlbumList.emptyState(source: .applePhotos, isConnected: true, allCount: 3, visibleCount: 0, query: " zz ")
-            == .noMatches("zz"))
-        #expect(AlbumList.emptyState(source: .applePhotos, isConnected: true, allCount: 3, visibleCount: 1, query: "t")
-            == AlbumsEmptyState.none)
+    @Test func pickerEmptyStateExplainsWhyTheListIsEmpty() {
+        func state(_ connected: Bool, _ all: Int, _ unadded: Int, _ visible: Int, _ query: String = "") -> AlbumPickerEmptyState {
+            AlbumList.pickerEmptyState(source: .lightroomCloud, isConnected: connected, sourceCount: all,
+                                       unaddedCount: unadded, visibleCount: visible, query: query)
+        }
+        #expect(state(false, 0, 0, 0) == .notConnected(.lightroomCloud))
+        #expect(state(true, 0, 0, 0) == .noAlbums(.lightroomCloud))
+        #expect(state(true, 5, 0, 0) == .allAdded(.lightroomCloud))
+        #expect(state(true, 5, 2, 0, " zz ") == .noMatches("zz"))
+        #expect(state(true, 5, 2, 2) == AlbumPickerEmptyState.none)
+    }
+
+    @Test func albumsFromAnUnusableSourceSayWhy() {
+        var availability = SourceAvailability()
+        #expect(availability.problem(for: .applePhotos) == nil)
+        availability.lightroomConnected = false
+        #expect(availability.problem(for: .lightroomCloud) == "Not signed in")
+        availability.lightroomEnabled = false
+        #expect(availability.problem(for: .lightroomCloud) == "Turned off in Sources")
     }
 }
 
