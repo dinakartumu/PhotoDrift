@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     nonisolated static func updateMenuTitle(forVersion version: String) -> String {
-        "Update to PhotoDrift \(version)..."
+        "Update to PhotoDrift \(version)…"
     }
 
     /// The credits block for the standard About panel. The panel supplies icon, name,
@@ -61,6 +61,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.orderFrontStandardAboutPanel(options: [.credits: Self.aboutCredits()])
     }
 
+    /// A menu bar app shows no menu bar, but AppKit still routes key equivalents through
+    /// `mainMenu`. Without one, ⌘W, ⌘M, Undo and Copy/Paste do nothing in the Settings
+    /// window and its alerts, so this supplies the standard items, hidden.
+    static func makeMainMenu() -> NSMenu {
+        let mainMenu = NSMenu()
+
+        func addSubmenu(_ title: String, _ items: [NSMenuItem]) {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let submenu = NSMenu(title: title)
+            items.forEach(submenu.addItem)
+            item.submenu = submenu
+            mainMenu.addItem(item)
+        }
+
+        func item(_ title: String, _ action: Selector, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            return item
+        }
+
+        addSubmenu("PhotoDrift", [
+            item(String(localized: "About PhotoDrift"), #selector(showAbout), ""),
+            .separator(),
+            item(String(localized: "Settings…"), #selector(showSettings), ","),
+            .separator(),
+            item(String(localized: "Hide PhotoDrift"), #selector(NSApplication.hide(_:)), "h"),
+            item(String(localized: "Quit PhotoDrift"), #selector(NSApplication.terminate(_:)), "q"),
+        ])
+        addSubmenu(String(localized: "File"), [
+            item(String(localized: "Close Window"), #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        addSubmenu(String(localized: "Edit"), [
+            item(String(localized: "Undo"), Selector(("undo:")), "z"),
+            item(String(localized: "Redo"), Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"),
+            item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
+            item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"),
+            item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),
+        ])
+        addSubmenu(String(localized: "Window"), [
+            item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+        ])
+        return mainMenu
+    }
+
     static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -72,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Hosted unit tests must not open the user's library or change their wallpaper.
         guard NSClassFromString("XCTestCase") == nil else { return }
         WallpaperTargetPreferences.registerDefaults()
+        NSApp.mainMenu = Self.makeMainMenu()
 
         let schema = Schema([Album.self, Asset.self, AppSettings.self])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
@@ -254,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(displayItem)
 
         // 9. Settings
-        let settingsItem = NSMenuItem(title: "Settings...", action: #selector(showSettings), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
@@ -262,7 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // When a scheduled check has found an update that could not be shown in focus, the
         // item names it; choosing it runs a user-initiated check, which Sparkle does show.
         let updateItem = NSMenuItem(
-            title: pendingUpdateVersion.map(Self.updateMenuTitle(forVersion:)) ?? "Check for Updates...",
+            title: pendingUpdateVersion.map(Self.updateMenuTitle(forVersion:)) ?? "Check for Updates…",
             action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
             keyEquivalent: ""
         )

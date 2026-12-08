@@ -187,7 +187,7 @@ final class ShuffleEngine {
         }
 
         if pool.isEmpty {
-            statusMessage = "Syncing selected albums..."
+            statusMessage = "Syncing selected albums…"
             postStateChange()
 
             let syncFailures = await unifiedPool.syncSelectedAlbums()
@@ -229,7 +229,7 @@ final class ShuffleEngine {
 
         guard let pick = selection.select(from: pool) else { return }
 
-        statusMessage = "Fetching photo..."
+        statusMessage = "Fetching photo…"
         postStateChange()
 
         do {

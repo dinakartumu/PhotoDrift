@@ -47,7 +47,7 @@ struct AutoUpdateTests {
     }
 
     @Test func theMenuOffersTheHeldBackUpdateByVersion() {
-        #expect(AppDelegate.updateMenuTitle(forVersion: "1.3") == "Update to PhotoDrift 1.3...")
+        #expect(AppDelegate.updateMenuTitle(forVersion: "1.3") == "Update to PhotoDrift 1.3…")
     }
 
     @Test func sandboxAllowsSparkleXPCServices() throws {
