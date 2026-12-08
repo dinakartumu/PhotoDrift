@@ -1,0 +1,267 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ has no albums yet." : {
+
+    },
+    "%lld albums" : {
+
+    },
+    "%lld albums chosen" : {
+
+    },
+    "%lld items" : {
+
+    },
+    "1 album" : {
+
+    },
+    "1 album chosen" : {
+
+    },
+    "1 item" : {
+
+    },
+    "About PhotoDrift" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add albums" : {
+
+    },
+    "Add Albums" : {
+
+    },
+    "Add albums from Apple Photos or Adobe Lightroom to use them as wallpaper." : {
+
+    },
+    "Add Albums…" : {
+
+    },
+    "Adobe Lightroom" : {
+
+    },
+    "Adobe Lightroom:" : {
+
+    },
+    "Album source" : {
+
+    },
+    "Albums" : {
+
+    },
+    "Albums in use" : {
+
+    },
+    "Albums you can add" : {
+
+    },
+    "All Albums Added" : {
+
+    },
+    "Apple Photos" : {
+
+    },
+    "Apple Photos Isn’t Connected" : {
+
+    },
+    "Apple Photos:" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Change Wallpaper:" : {
+
+    },
+    "Check the spelling or try a new search." : {
+
+    },
+    "Close Window" : {
+
+    },
+    "Connected" : {
+
+    },
+    "Connected (limited access)" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Couldn’t Change Open at Login" : {
+
+    },
+    "Couldn’t Refresh Lightroom Albums" : {
+
+    },
+    "Cut" : {
+
+    },
+    "Edit" : {
+
+    },
+    "Every %@ album is already in use." : {
+
+    },
+    "Every %lld hours" : {
+
+    },
+    "Every %lld minutes" : {
+
+    },
+    "Every hour" : {
+
+    },
+    "File" : {
+
+    },
+    "General" : {
+
+    },
+    "Give PhotoDrift access to your Photos library in Sources." : {
+
+    },
+    "Grant Access…" : {
+
+    },
+    "Hide PhotoDrift" : {
+
+    },
+    "Lightroom Sign In Failed" : {
+
+    },
+    "Minimize" : {
+
+    },
+    "No Albums" : {
+
+    },
+    "No Results for “%@”" : {
+
+    },
+    "Not connected" : {
+
+    },
+    "Not signed in" : {
+
+    },
+    "Not Signed In to Lightroom" : {
+
+    },
+    "OK" : {
+
+    },
+    "Open at Login" : {
+
+    },
+    "Open Sources" : {
+
+    },
+    "Open System Settings" : {
+
+    },
+    "Paste" : {
+
+    },
+    "PhotoDrift needs access to your Photos library. Turn it on in System Settings > Privacy & Security > Photos." : {
+
+    },
+    "PhotoDrift picks your wallpaper from these albums." : {
+
+    },
+    "PhotoDrift will stop using your Lightroom photos and forget which Lightroom albums you chose. You can sign in again at any time." : {
+
+    },
+    "Photos Access Required" : {
+
+    },
+    "Quit PhotoDrift" : {
+
+    },
+    "Redo" : {
+
+    },
+    "Refresh Albums" : {
+
+    },
+    "Refreshing albums…" : {
+
+    },
+    "Remove Selected Albums" : {
+
+    },
+    "Remove the selected albums" : {
+
+    },
+    "Scaling:" : {
+
+    },
+    "Search Albums" : {
+
+    },
+    "Select All" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Settings…" : {
+
+    },
+    "Show on all Spaces" : {
+
+    },
+    "Sign in to Adobe Lightroom in Sources." : {
+
+    },
+    "Sign In…" : {
+
+    },
+    "Sign Out" : {
+
+    },
+    "Sign out of Adobe Lightroom?" : {
+
+    },
+    "Sign Out…" : {
+
+    },
+    "Signed in" : {
+
+    },
+    "Signing in…" : {
+
+    },
+    "Signing out…" : {
+
+    },
+    "Sources" : {
+
+    },
+    "Startup:" : {
+
+    },
+    "Turned off in Sources" : {
+
+    },
+    "Undo" : {
+
+    },
+    "Use Adobe Lightroom" : {
+
+    },
+    "Use Apple Photos" : {
+
+    },
+    "Waiting for permission…" : {
+
+    },
+    "Window" : {
+
+    }
+  },
+  "version" : "1.0"
+}
