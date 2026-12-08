@@ -42,6 +42,26 @@ struct AlbumListTests {
         #expect(AlbumList.filter(rows, query: "TRIP").map(\.id) == ["1", "2"])
     }
 
+    @Test func checkedAlbumsComeFirstThenByName() {
+        #expect(AlbumList.ordered(rows).map(\.id) == ["2", "3", "1"])
+    }
+
+    @Test func backgroundRefreshKeepsRowsInPlace() {
+        let shown = [rows[2], rows[0]] // Café, Trip 10
+        let fresh = rows + [AlbumRow(id: "4", title: "Aardvark", count: 0, isSelected: true)]
+        #expect(AlbumList.keepingOrder(of: shown, fresh).map(\.id) == ["3", "1", "4", "2"])
+    }
+
+    @Test func selectedOnlyLimitsTheListAndCombinesWithSearch() {
+        #expect(AlbumList.filter(rows, query: "", onlyIDs: ["1", "3"]).map(\.id) == ["1", "3"])
+        #expect(AlbumList.filter(rows, query: "trip", onlyIDs: ["1", "3"]).map(\.id) == ["1"])
+    }
+
+    @Test func selectedOnlyWithNothingCheckedSaysSo() {
+        #expect(AlbumList.emptyState(source: .applePhotos, isConnected: true, allCount: 3, visibleCount: 0, query: "", showingSelectedOnly: true)
+            == .noneSelected)
+    }
+
     @Test func blankSearchShowsEverything() {
         #expect(AlbumList.filter(rows, query: "  ") == rows)
     }

@@ -16,21 +16,43 @@ nonisolated enum AlbumsEmptyState: Equatable {
     case notConnected(SourceType)
     case noAlbums(SourceType)
     case noMatches(String)
+    case noneSelected
 }
 
 nonisolated enum AlbumList {
-    /// Rows sorted the way Finder sorts names, with Lightroom's trailing " (123)" counts
-    /// moved out of the title.
+    /// Rows with Lightroom's trailing " (123)" counts moved out of the title.
     @MainActor static func rows(from albums: [Album]) -> [AlbumRow] {
-        albums
-            .map { AlbumRow(id: $0.id, title: displayTitle($0.name), count: $0.assetCount, isSelected: $0.isSelected) }
-            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        ordered(albums.map {
+            AlbumRow(id: $0.id, title: displayTitle($0.name), count: $0.assetCount, isSelected: $0.isSelected)
+        })
     }
 
-    static func filter(_ rows: [AlbumRow], query: String) -> [AlbumRow] {
+    /// Checked albums first, so a long list shows what is in use without scrolling; each
+    /// group sorted the way Finder sorts names. Applied only when the list is loaded, never
+    /// while the user is checking boxes, so rows don't jump out from under the pointer.
+    static func ordered(_ rows: [AlbumRow]) -> [AlbumRow] {
+        rows.sorted {
+            if $0.isSelected != $1.isSelected { return $0.isSelected }
+            return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
+    }
+
+    /// `rows` in the order `previous` showed them, with albums new since then at the end.
+    /// Keeps the list still when it is refreshed in the background.
+    static func keepingOrder(of previous: [AlbumRow], _ rows: [AlbumRow]) -> [AlbumRow] {
+        let position = Dictionary(previous.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let known = rows.filter { position[$0.id] != nil }.sorted { position[$0.id]! < position[$1.id]! }
+        let new = ordered(rows.filter { position[$0.id] == nil })
+        return known + new
+    }
+
+    /// `onlyIDs`, when given, limits the rows to those albums (the "Show selected only" view).
+    static func filter(_ rows: [AlbumRow], query: String, onlyIDs: Set<String>? = nil) -> [AlbumRow] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return rows }
-        return rows.filter { $0.title.localizedStandardContains(query) }
+        return rows.filter { row in
+            (onlyIDs?.contains(row.id) ?? true)
+                && (query.isEmpty || row.title.localizedStandardContains(query))
+        }
     }
 
     static func emptyState(
@@ -38,13 +60,16 @@ nonisolated enum AlbumList {
         isConnected: Bool,
         allCount: Int,
         visibleCount: Int,
-        query: String
+        query: String,
+        showingSelectedOnly: Bool = false
     ) -> AlbumsEmptyState {
         if allCount == 0 {
             return isConnected ? .noAlbums(source) : .notConnected(source)
         }
         if visibleCount == 0 {
-            return .noMatches(query.trimmingCharacters(in: .whitespacesAndNewlines))
+            let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if query.isEmpty && showingSelectedOnly { return .noneSelected }
+            return .noMatches(query)
         }
         return .none
     }
@@ -91,11 +116,16 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
     private var emptyDetailLabel: NSTextField!
     private var emptyButton: NSButton!
     private var footerLabel: NSTextField!
+    private var footerRow: NSStackView!
+    private var selectedOnlyCheckbox: NSButton!
 
     private var allRows: [AlbumRow] = []
     private var visibleRows: [AlbumRow] = []
     private var isConnected = true
     private var lightroomSignedIn = false
+    /// The albums "Show selected only" shows. Captured when the option is turned on, so an
+    /// album unchecked in that view stays put (and can be re-checked) instead of vanishing.
+    private var selectedOnlyIDs: Set<String>?
 
     private var currentSource: SourceType {
         sourceTabs.selectedSegment == 1 ? .lightroomCloud : .applePhotos
@@ -176,8 +206,21 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
         footerLabel = NSTextField(labelWithString: "")
         footerLabel.textColor = .secondaryLabelColor
         footerLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        footerLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        selectedOnlyCheckbox = NSButton(
+            checkboxWithTitle: String(localized: "Show selected only"),
+            target: self,
+            action: #selector(selectedOnlyToggled(_:))
+        )
+        selectedOnlyCheckbox.controlSize = .small
+        selectedOnlyCheckbox.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        footerRow = NSStackView()
+        footerRow.orientation = .horizontal
+        footerRow.addView(footerLabel, in: .leading)
+        footerRow.addView(selectedOnlyCheckbox, in: .trailing)
+        footerRow.alignment = .firstBaseline
 
-        let content = NSStackView(views: [sourceTabs, noticeRow, toolbarRow, tableScrollView, footerLabel])
+        let content = NSStackView(views: [sourceTabs, noticeRow, toolbarRow, tableScrollView, footerRow])
         content.orientation = .vertical
         content.alignment = .centerX
         content.spacing = 10
@@ -211,7 +254,7 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
             noticeRow.widthAnchor.constraint(equalTo: content.widthAnchor),
             toolbarRow.widthAnchor.constraint(equalTo: content.widthAnchor),
             tableScrollView.widthAnchor.constraint(equalTo: content.widthAnchor),
-            footerLabel.widthAnchor.constraint(equalTo: content.widthAnchor),
+            footerRow.widthAnchor.constraint(equalTo: content.widthAnchor),
             emptyStateView.centerXAnchor.constraint(equalTo: tableScrollView.centerXAnchor),
             emptyStateView.centerYAnchor.constraint(equalTo: tableScrollView.centerYAnchor),
             emptyStateView.widthAnchor.constraint(lessThanOrEqualTo: tableScrollView.widthAnchor, constant: -48),
@@ -219,17 +262,19 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
         ])
 
         self.view = container
-        reloadAlbums()
+        reloadAlbums(reorder: true)
     }
 
-    /// Re-reads the albums and the source's connection state from the store.
-    func reloadAlbums() {
+    /// Re-reads the albums and the source's connection state from the store. `reorder`
+    /// moves checked albums back to the top; otherwise rows keep their current places.
+    func reloadAlbums(reorder: Bool = false) {
         guard isViewLoaded else { return }
         let source = currentSource
         let context = ModelContext(modelContainer)
         let sourceRaw = source.rawValue
         let descriptor = FetchDescriptor<Album>(predicate: #Predicate { $0.sourceTypeRaw == sourceRaw })
-        allRows = AlbumList.rows(from: (try? context.fetch(descriptor)) ?? [])
+        let fresh = AlbumList.rows(from: (try? context.fetch(descriptor)) ?? [])
+        allRows = reorder || allRows.isEmpty ? fresh : AlbumList.keepingOrder(of: allRows, fresh)
 
         let settings = AppSettings.current(in: context)
         let isEnabled = source == .applePhotos ? settings.photosEnabled : settings.lightroomEnabled
@@ -259,13 +304,24 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
     @objc private func sourceTabChanged(_ sender: NSSegmentedControl) {
         UserDefaults.standard.set(sender.selectedSegment, forKey: Self.selectedSourceDefaultsKey)
         tableView.deselectAll(nil)
-        reloadAlbums()
+        selectedOnlyIDs = nil
+        selectedOnlyCheckbox.state = .off
+        reloadAlbums(reorder: true)
         tableView.scrollRowToVisible(0)
     }
 
     @objc private func searchChanged(_ sender: NSSearchField) {
         tableView.deselectAll(nil)
         applyFilter()
+    }
+
+    @objc private func selectedOnlyToggled(_ sender: NSButton) {
+        selectedOnlyIDs = sender.state == .on
+            ? Set(allRows.filter(\.isSelected).map(\.id))
+            : nil
+        tableView.deselectAll(nil)
+        applyFilter()
+        tableView.scrollRowToVisible(0)
     }
 
     @objc private func showSources() {
@@ -342,7 +398,7 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
     // MARK: Display
 
     private func applyFilter() {
-        visibleRows = AlbumList.filter(allRows, query: searchField.stringValue)
+        visibleRows = AlbumList.filter(allRows, query: searchField.stringValue, onlyIDs: selectedOnlyIDs)
         // Stripes behind the empty-state message read as a list that failed to load.
         tableView.usesAlternatingRowBackgroundColors = !visibleRows.isEmpty
         tableView.reloadData()
@@ -352,14 +408,15 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
         deselectAllButton.isEnabled = visibleRows.contains(where: \.isSelected)
         searchField.isEnabled = !allRows.isEmpty
         footerLabel.stringValue = String(localized: "\(selectedCount) of \(allRows.count) albums selected")
-        footerLabel.isHidden = allRows.isEmpty
+        footerRow.isHidden = allRows.isEmpty
 
         let state = AlbumList.emptyState(
             source: currentSource,
             isConnected: isConnected,
             allCount: allRows.count,
             visibleCount: visibleRows.count,
-            query: searchField.stringValue
+            query: searchField.stringValue,
+            showingSelectedOnly: selectedOnlyIDs != nil
         )
         showEmptyState(state)
     }
@@ -387,6 +444,9 @@ final class AlbumsSettingsViewController: NSViewController, SettingsPane {
         case .noMatches(let query):
             emptyTitleLabel.stringValue = String(localized: "No Results for “\(query)”")
             emptyDetailLabel.stringValue = String(localized: "Check the spelling or try a new search.")
+        case .noneSelected:
+            emptyTitleLabel.stringValue = String(localized: "No Albums Selected")
+            emptyDetailLabel.stringValue = String(localized: "Turn off “Show selected only” and check the albums you want on your desktop.")
         }
     }
 }

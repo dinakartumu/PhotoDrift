@@ -80,7 +80,7 @@ final class SettingsTabViewController: NSTabViewController {
 
         generalViewController.refreshState()
         sourceViewController.refreshConnectionStatus()
-        albumsViewController.reloadAlbums()
+        albumsViewController.reloadAlbums(reorder: true)
         syncWindowTitle()
         applyWindowSize(for: tabView.selectedTabViewItem?.viewController, animated: false)
     }
