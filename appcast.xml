@@ -3,6 +3,16 @@
     <channel>
         <title>PhotoDrift</title>
         <item>
+            <title>1.7.1</title>
+            <pubDate>Wed, 09 Dec 2026 09:07:09 +0530</pubDate>
+            <link>https://dinakartumu.com/photodrift</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/dinakartumu/PhotoDrift/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>1.7.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/dinakartumu/PhotoDrift/releases/download/v1.7.1/PhotoDrift-1.7.1.dmg" length="2967746" type="application/octet-stream" sparkle:edSignature="JHQaIpDt117jXaX9rzKxxEQzQdtDKp/nM6bdDHaW9C9XhEXHPF4Yare5d4jnGjtYkAe0mp+sFyeOkOy8iaoQAA=="/>
+        </item>
+        <item>
             <title>1.7</title>
             <pubDate>Tue, 08 Dec 2026 17:28:12 +0530</pubDate>
             <link>https://dinakartumu.com/photodrift</link>
@@ -41,16 +51,6 @@
             <sparkle:shortVersionString>1.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/dinakartumu/PhotoDrift/releases/download/v1.4/PhotoDrift-1.4.dmg" length="2788855" type="application/octet-stream" sparkle:edSignature="WkTT4ztC3Bz6DAtS+mfKcBkUpwxnb/cNJwiDEYJ+5sOk+Hg0QZhB/RCzS2EKZ1PHYijNJAcFd8kVIjyr4T1eDA=="/>
-        </item>
-        <item>
-            <title>1.3</title>
-            <pubDate>Fri, 04 Sep 2026 16:57:22 +0530</pubDate>
-            <link>https://dinakartumu.com/photodrift</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/dinakartumu/PhotoDrift/releases</sparkle:fullReleaseNotesLink>
-            <sparkle:version>4</sparkle:version>
-            <sparkle:shortVersionString>1.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/dinakartumu/PhotoDrift/releases/download/v1.3/PhotoDrift-1.3.dmg" length="2750074" type="application/octet-stream" sparkle:edSignature="KOXW97g9xoJ72mmBxOxuxP0gVqIdizS2+dKa5pmekbADRnK5rE1GIKa3K4xdlDI61NIPBG086eqCrGCZJeF2Ag=="/>
         </item>
     </channel>
 </rss>
