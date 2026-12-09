@@ -25,15 +25,33 @@ struct WallpaperStoreTests {
         #expect(WallpaperStore(directory: store.directory).restore() == second)
     }
 
-    @Test func identicalPublishedImagesAreDeduplicated() throws {
+    @Test func shufflesReuseAFixedSetOfFileNames() throws {
+        let store = makeStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        // macOS keeps every wallpaper URL it is given and re-reads them all on each change.
+        var names = Set<String>()
+        var previous: WallpaperStore.Wallpaper?
+        for i in 0..<(WallpaperStore.slotCount * 3) {
+            let wallpaper = try store.publish(data: Data("photo\(i)".utf8), isPNG: i % 7 == 0, scaling: .fillScreen)
+            // macOS ignores a request for the URL already on screen.
+            #expect(store.url(for: wallpaper) != previous.map(store.url(for:)))
+            #expect(try Data(contentsOf: store.url(for: wallpaper)) == Data("photo\(i)".utf8))
+            names.insert((wallpaper.filename as NSString).deletingPathExtension)
+            previous = wallpaper
+        }
+        #expect(names.count == WallpaperStore.slotCount)
+        let images = try FileManager.default.contentsOfDirectory(atPath: store.directory.path).filter { $0 != "current.json" }
+        #expect(images.count == WallpaperStore.slotCount)
+    }
+
+    @Test func republishingTheCurrentImageMovesItToAnotherName() throws {
         let store = makeStore()
         defer { try? FileManager.default.removeItem(at: store.directory) }
         let data = Data("photo".utf8)
         let first = try store.publish(data: data, isPNG: false, scaling: .center)
         let second = try store.publish(data: data, isPNG: false, scaling: .fillScreen)
-        #expect(store.url(for: first) == store.url(for: second))
-        #expect(store.restore()?.scaling == .fillScreen)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: store.directory.path).count == 2)
+        #expect(store.url(for: first) != store.url(for: second))
+        #expect(store.restore() == second)
     }
 
     @Test func missingOrCorruptSavedWallpaperDoesNotRestore() throws {
@@ -66,17 +84,18 @@ struct WallpaperStoreTests {
         #expect(store.restore() == current)
     }
 
-    @Test func republishingAnOldImageProtectsItFromRetirement() throws {
+    @Test func theOldestNameIsReusedFirst() throws {
         let store = makeStore()
         defer { try? FileManager.default.removeItem(at: store.directory) }
         let base = Date(timeIntervalSince1970: 1_000_000)
-        let first = try publish("first", in: store, at: base)
-        _ = try publish("second", in: store, at: base.addingTimeInterval(1))
-        let current = try publish("third", in: store, at: base.addingTimeInterval(2))
-        _ = try store.publish(data: Data("first".utf8), isPNG: false, scaling: .fillScreen)
-        store.retire(keeping: 2, preserving: current)
-        #expect(FileManager.default.fileExists(atPath: store.url(for: first).path))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: store.directory.path).count == 3)
+        let published = try (0..<WallpaperStore.slotCount).map {
+            try publish("p\($0)", in: store, at: base.addingTimeInterval(Double($0)))
+        }
+        // Slot 3 was written longest ago; the current image (the last) is never reused.
+        try FileManager.default.setAttributes([.modificationDate: base.addingTimeInterval(-50)], ofItemAtPath: store.url(for: published[3]).path)
+        let next = try store.publish(data: Data("next".utf8), isPNG: false, scaling: .fillScreen)
+        #expect(next.filename == published[3].filename)
+        #expect(try Data(contentsOf: store.url(for: published[0])) == Data("p0".utf8))
     }
 
     @Test func publishedDirectoryIsOutsideDisposableAndPurgeableCaches() {
@@ -223,7 +242,8 @@ struct WallpaperRecoveryTests {
         }
         h.warning = .allDesktopsPermissionDenied
         try h.coordinator.publish(data: Data("denied".utf8), isPNG: false, scaling: .fillScreen, applyToAllDesktops: true)
-        #expect(try imageCount(in: h.store) == total + 2) // Plus the harness's initial image.
+        // Nothing is retired, but names are reused, so files never exceed the slot count.
+        #expect(try imageCount(in: h.store) == WallpaperStore.slotCount)
     }
 
     @Test func spaceChangeSkipsDisplaysAlreadyShowingTheWallpaper() async throws {
