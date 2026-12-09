@@ -142,7 +142,7 @@ enum WallpaperService {
             let started = ContinuousClock.now
             do {
                 try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: opts)
-                Log.wallpaper.debug("setDesktopImageURL on \(screen.localizedName, privacy: .public) took \(started.duration(to: .now), privacy: .public)")
+                Log.wallpaper.notice("setDesktopImageURL on \(screen.localizedName, privacy: .public) took \(started.duration(to: .now), privacy: .public)")
             } catch {
                 Log.wallpaper.error("setDesktopImageURL on \(screen.localizedName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
                 throw error
@@ -193,7 +193,7 @@ enum WallpaperService {
 
     private static func applyWallpaperToAllDesktops(url: URL) throws {
         let started = ContinuousClock.now
-        defer { Log.wallpaper.info("All-Spaces update via System Events took \(started.duration(to: .now), privacy: .public)") }
+        defer { Log.wallpaper.notice("All-Spaces update via System Events took \(started.duration(to: .now), privacy: .public)") }
         let script = allDesktopsAppleScript(for: url, ensureLaunched: true)
         let deadline = Date().addingTimeInterval(8)
         var lastRetryError: AutomationError?
