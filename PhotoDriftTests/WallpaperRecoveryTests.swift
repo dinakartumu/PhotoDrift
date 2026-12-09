@@ -102,6 +102,8 @@ struct WallpaperRecoveryTests {
         var failuresRemaining = 0
         var warning: WallpaperService.Warning?
         var errors: [String?] = []
+        /// Runs inside apply, like notifications delivered while NSAppleScript waits on System Events.
+        var duringApply: (() -> Void)?
 
         init() throws {
             store = WallpaperStore(directory: FileManager.default.temporaryDirectory
@@ -118,6 +120,10 @@ struct WallpaperRecoveryTests {
                     self.targets.append(targets)
                     self.urls.append(url)
                     self.automation.append(automate)
+                    if let during = self.duringApply {
+                        self.duringApply = nil
+                        during()
+                    }
                     if self.failuresRemaining > 0 {
                         self.failuresRemaining -= 1
                         throw CocoaError(.fileReadUnknown)
@@ -247,6 +253,51 @@ struct WallpaperRecoveryTests {
         #expect(h.urls.count == 1)
         #expect(completions == 1)
         #expect(h.errors.last == .some(nil))
+    }
+
+    @Test func spaceAndScreenEventsDuringAnAllDesktopsShuffleDoNotReapply() async throws {
+        let h = try Harness()
+        defer { h.cleanup() }
+        // Launching System Events posts these while the shuffle is still applying. Every
+        // Space already receives the image, so a recovery round here only floods WallpaperAgent.
+        h.duringApply = {
+            h.coordinator.activeSpaceChanged()
+            h.coordinator.screensChanged()
+        }
+        try h.coordinator.publish(data: Data("new".utf8), isPNG: false, scaling: .center, applyToAllDesktops: true)
+        await h.coordinator.refreshTask?.value
+        #expect(h.urls.count == 1)
+        #expect(h.delays.isEmpty)
+    }
+
+    @Test func spaceChangeDuringAPartialShuffleRecoversAfterItFinishes() async throws {
+        let h = try Harness()
+        defer { h.cleanup() }
+        h.warning = .allDesktopsPermissionDenied
+        h.duringApply = {
+            h.coordinator.activeSpaceChanged()
+            #expect(h.urls.count == 1) // Nothing is sent while the shuffle is applying.
+        }
+        try h.coordinator.publish(data: Data("new".utf8), isPNG: false, scaling: .center, applyToAllDesktops: true)
+        await h.coordinator.refreshTask?.value
+        // Other Spaces may still show an old image, so the Space switch is honored afterwards.
+        #expect(h.urls.count == 5) // The shuffle, then one immediate re-apply and three retries.
+        #expect(h.automation == [true, false, false, false, false])
+    }
+
+    @Test func displayAttachedDuringAShuffleStillReceivesTheWallpaper() async throws {
+        let h = try Harness()
+        defer { h.cleanup() }
+        h.showing = [1]
+        h.duringApply = {
+            h.displays.insert(2)
+            h.coordinator.screensChanged()
+            #expect(h.urls.count == 1)
+        }
+        try h.coordinator.publish(data: Data("new".utf8), isPNG: false, scaling: .center, applyToAllDesktops: true)
+        await h.coordinator.refreshTask?.value
+        #expect(h.urls.count == 5)
+        #expect(h.targets.dropFirst().allSatisfy { $0 == [2] })
     }
 
     @Test func launchAndWakeUsePersistedImageWithoutFirstShuffle() async throws {
