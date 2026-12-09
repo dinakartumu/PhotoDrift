@@ -246,7 +246,9 @@ final class ShuffleEngine {
             return
         }
 
-        guard let pick = selection.select(from: pool) else {
+        let cachedKeys = await imageCache.cachedKeys()
+        let downloadedIDs = Set(pool.lazy.map(\.id).filter { cachedKeys.contains(ImageCacheManager.cacheKey(for: $0)) })
+        guard let pick = selection.select(from: pool, preferring: downloadedIDs) else {
             Log.shuffle.error("No photo could be picked from a pool of \(pool.count, privacy: .public)")
             return
         }
@@ -259,7 +261,7 @@ final class ShuffleEngine {
             // Check cache first
             let key = ImageCacheManager.cacheKey(for: pick.id)
             if let cachedData = await imageCache.data(forKey: key) {
-                Log.shuffle.debug("Using the prefetched copy")
+                Log.shuffle.notice("Using the prefetched copy")
                 let warning: WallpaperService.Warning?
                 do {
                     warning = try setWallpaper(
@@ -287,7 +289,7 @@ final class ShuffleEngine {
             let downloadStarted = ContinuousClock.now
             let imageData: Data
             defer {
-                Log.shuffle.info("Fetched the photo in \(downloadStarted.duration(to: .now), privacy: .public)")
+                Log.shuffle.notice("Fetched the photo in \(downloadStarted.duration(to: .now), privacy: .public)")
             }
             switch pick.sourceType {
             case .applePhotos:

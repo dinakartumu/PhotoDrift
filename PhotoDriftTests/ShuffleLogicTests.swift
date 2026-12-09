@@ -30,6 +30,29 @@ struct ShuffleLogicTests {
         #expect(result?.id == "b")
     }
 
+    @Test func prefersAPhotoThatIsAlreadyDownloaded() {
+        var selection = ShuffleSelection()
+        let pool = (0..<500).map { makeEntry(id: "p\($0)") }
+        // Prefetch warms a few photos; picking blindly from the pool almost never used them.
+        for _ in 0..<50 {
+            let id = selection.select(from: pool, preferring: ["p7", "p300"])?.id
+            #expect(id == "p7" || id == "p300")
+        }
+    }
+
+    @Test func downloadedPhotosShownRecentlyAreNotPreferred() {
+        var selection = ShuffleSelection()
+        let pool = [makeEntry(id: "a"), makeEntry(id: "b")]
+        selection.addToHistory("a")
+        #expect(selection.select(from: pool, preferring: ["a"])?.id == "b")
+    }
+
+    @Test func downloadsOutsideThePoolAreIgnored() {
+        var selection = ShuffleSelection()
+        let pool = [makeEntry(id: "a")]
+        #expect(selection.select(from: pool, preferring: ["deselected-album-photo"])?.id == "a")
+    }
+
     @Test func historyAtMaxSizeRollsOffOldest() {
         var selection = ShuffleSelection(maxHistorySize: 3)
         selection.addToHistory("a")

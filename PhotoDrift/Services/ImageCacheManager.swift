@@ -107,6 +107,12 @@ actor ImageCacheManager {
         try? Data(contentsOf: cacheDirectory.appendingPathComponent(key))
     }
 
+    /// File names currently in the cache, read with one directory listing.
+    func cachedKeys() -> Set<String> {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path)) ?? []
+        return Set(names)
+    }
+
     func retrieve(forKey key: String) -> URL? {
         let fileURL = cacheDirectory.appendingPathComponent(key)
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
